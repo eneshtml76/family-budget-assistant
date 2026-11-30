@@ -98,6 +98,7 @@ export function toggleLanguage() {
         button.title = isTr ? "Switch to English" : "Türkçeye geç";
     });
     updateCurrencyControlLanguage();
+    window.dispatchEvent(new Event("budget:languagechange"));
     if (authTitle) authTitle.textContent = isTr ? "🔐 Hesap Girişi" : "🔐 Account Login";
     if (authSubtitle) authSubtitle.textContent = isTr
     ? "Verilerinin kalıcı olması için giriş yap veya yeni hesap oluştur."
@@ -170,8 +171,8 @@ export function toggleLanguage() {
         : "📈 Monthly category report";
     if (dataToolsTitle) dataToolsTitle.textContent = isTr ? "🔐 Veri yedekleme" : "🔐 Data backup";
     if (dataToolsNote) dataToolsNote.textContent = isTr
-        ? "İşlemlerini ve birikim hedeflerini JSON yedeği olarak dışa aktar veya geri yükle. Yedek finansal verilerini içerir; güvenli sakla."
-        : "Export or restore your transactions and savings goals as a JSON backup. It contains financial data; store it securely.";
+        ? "İşlemlerini, birikim hedeflerini ve kategori bütçelerini JSON yedeği olarak dışa aktar veya geri yükle. Yedek finansal verilerini içerir; güvenli sakla."
+        : "Export or restore transactions, savings goals, and category budgets as a JSON backup. It contains financial data; store it securely.";
     if (backupButton) backupButton.textContent = isTr ? "Yedeği indir" : "Download backup";
     if (restoreButton) restoreButton.textContent = isTr ? "Yedekten geri yükle" : "Restore backup";
     if (restorePasswordLabel) restorePasswordLabel.textContent = isTr ? "Hesap şifresi" : "Account password";
@@ -208,10 +209,30 @@ export function toggleLanguage() {
     if (loanMonthsInput) loanMonthsInput.placeholder = isTr ? "Vade (Ay - Örn: 24)" : "Term (Months - e.g. 24)";
     if (interestRateInput) interestRateInput.placeholder = isTr ? "Aylık Faiz (%)" : "Monthly Interest (%)";
     if (calcLoanBtn) calcLoanBtn.textContent = isTr ? "Krediyi Hesapla" : "Calculate Loan";
-    if (versionButtonText) versionButtonText.textContent = isTr ? "Sürüm 1.3" : "Version 1.3";
+    if (versionButtonText) versionButtonText.textContent = isTr ? "Sürüm 2.0" : "Version 2.0";
     document.getElementById("versionEyebrow").textContent = isTr ? "GÜNCELLEME GÜNLÜĞÜ" : "UPDATE LOG";
     document.getElementById("versionModalTitle").textContent = isTr ? "Sürüm geçmişi" : "Version history";
     document.getElementById("releaseStatus").textContent = isTr ? "GÜNCEL" : "CURRENT";
+    document.getElementById("releaseTitleV20").textContent = isTr
+        ? "v2.0 · Akıllı aylık bütçeler"
+        : "v2.0 · Smart monthly budgets";
+    document.getElementById("releaseDateV20").textContent = isTr ? "30 Kasım 2026" : "November 30, 2026";
+    document.getElementById("releaseSummaryV20").textContent = isTr
+        ? "Kategori limitleri belirle, harcamalarını takip et ve bütçeyi aştığında erken fark et."
+        : "Set category limits, track spending, and spot overspending early.";
+    document.getElementById("releaseItemV20a").textContent = isTr
+        ? "Ay ve kategori bazında kişisel harcama limitleri"
+        : "Personal spending limits for each month and category";
+    document.getElementById("releaseItemV20b").textContent = isTr
+        ? "Harcanan, kalan ve limit aşımı için görsel ilerleme"
+        : "Visual progress for spending, remaining amounts, and overspending";
+    document.getElementById("releaseItemV20c").textContent = isTr
+        ? "Hesaplar arasında saklanan bütçeler; misafir oturumunda geçici kullanım"
+        : "Budgets saved to accounts; temporary budgets in guest sessions";
+    document.getElementById("releaseItemV20d").textContent = isTr
+        ? "Bütçeleri de içeren JSON yedekleme ve geri yükleme"
+        : "JSON backup and restore, including budgets";
+    document.getElementById("releaseStatusV13").textContent = isTr ? "ÖNCEKİ SÜRÜM" : "PREVIOUS RELEASE";
     document.getElementById("releaseTitleV13").textContent = isTr
         ? "v1.3 · Raporlar ve yedekleme"
         : "v1.3 · Reports and backups";
@@ -281,8 +302,8 @@ export function toggleLanguage() {
         ? "Yayınlandı: Raporlar, yedekleme ve döviz görünümü"
         : "Released: Reports, backup, and currency display";
     document.getElementById("roadmapV20").textContent = isTr
-        ? "Kapsamlı, güvenilir ana sürüm hedefi"
-        : "Target for a complete, dependable major release";
+        ? "Yayınlandı: Aylık kategori bütçeleri ve gelişmiş yedekleme"
+        : "Released: Monthly category budgets and complete backups";
     document.getElementById("roadmapDisclaimer").textContent = isTr
         ? "Yol haritası kullanıcı geri bildirimine göre değişebilir. v2.0 son büyük sürüm hedefidir; gerekli bakım ve güvenlik güncellemeleri sonrasında da devam edebilir."
         : "The roadmap may change based on user feedback. v2.0 is the target final major release; maintenance and security updates may continue afterward.";

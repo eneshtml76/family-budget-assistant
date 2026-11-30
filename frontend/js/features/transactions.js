@@ -128,6 +128,7 @@ export async function loadTransactions() {
         renderFilteredTransactions();
         renderCategorySummary(transactions);
         renderBudgetPlan(transactions, totalIncome, state.balance);
+        window.dispatchEvent(new Event("budget:transactionschange"));
         return true;
     } catch (error) {
         state.transactionsLoaded = false;
@@ -272,7 +273,9 @@ export function initializeTransactions() {
         });
     }
     analysisMonth.value = currentMonthValue();
-    analysisMonth.addEventListener("change", () => renderMonthlyAnalysis(state.currentTransactions));
+    analysisMonth.addEventListener("change", () => {
+        renderMonthlyAnalysis(state.currentTransactions);
+    });
     transactionDate.value = localDateValue(new Date());
     type.addEventListener("change", () => renderCategoryOptions());
     renderCategoryOptions();

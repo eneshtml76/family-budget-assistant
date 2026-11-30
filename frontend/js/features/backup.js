@@ -9,6 +9,11 @@ import { loadTransactions } from "./transactions.js";
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const MAX_TRANSACTIONS = 20000;
 const MAX_SAVINGS_GOALS = 1000;
+const MAX_CATEGORY_BUDGETS = 12000;
+const expenseCategories = new Set([
+    "groceries", "bills", "housing", "transport", "dining", "health",
+    "education", "clothing", "entertainment", "other"
+]);
 let pendingBackup = null;
 
 const isTurkish = () => state.currentLang === "tr";
@@ -19,9 +24,11 @@ function showBackupMessage(message, isError = false) {
 }
 
 function normalizeBackup(value) {
-    if (!value || value.schemaVersion !== 1 ||
+    if (!value || (value.schemaVersion !== 1 && value.schemaVersion !== 2) ||
         !Array.isArray(value.transactions) || !Array.isArray(value.savingsGoals) ||
-        value.transactions.length > MAX_TRANSACTIONS || value.savingsGoals.length > MAX_SAVINGS_GOALS) {
+        value.transactions.length > MAX_TRANSACTIONS || value.savingsGoals.length > MAX_SAVINGS_GOALS ||
+        (value.schemaVersion === 2 &&
+            (!Array.isArray(value.categoryBudgets) || value.categoryBudgets.length > MAX_CATEGORY_BUDGETS))) {
         throw new Error(isTurkish()
             ? "Yedek dosyası biçimi tanınmıyor veya desteklenen boyutu aşıyor."
             : "The backup format is invalid or exceeds the supported size.");
@@ -76,18 +83,48 @@ function normalizeBackup(value) {
         };
     });
 
-    return { schemaVersion: 1, transactions, savingsGoals };
+    const categoryBudgets = value.schemaVersion === 2
+        ? value.categoryBudgets.map((budget) => {
+            if (!budget || typeof budget.month !== "string" ||
+                !/^\d{4}-(0[1-9]|1[0-2])$/.test(budget.month) ||
+                !expenseCategories.has(budget.category) ||
+                !Number.isFinite(budget.amount) || budget.amount <= 0 ||
+                budget.amount > 1_000_000_000_000) {
+                throw new Error(isTurkish()
+                    ? "Yedekte geçersiz bir kategori bütçesi var."
+                    : "The backup contains an invalid category budget.");
+            }
+            return {
+                month: budget.month,
+                category: budget.category,
+                amount: budget.amount
+            };
+        })
+        : [];
+    const budgetKeys = new Set();
+    if (categoryBudgets.some((budget) => {
+        const key = budget.month + ":" + budget.category;
+        if (budgetKeys.has(key)) return true;
+        budgetKeys.add(key);
+        return false;
+    })) {
+        throw new Error(isTurkish()
+            ? "Yedekte aynı ay ve kategori için birden fazla limit var."
+            : "The backup contains duplicate limits for a month and category.");
+    }
+
+    return { schemaVersion: value.schemaVersion, transactions, savingsGoals, categoryBudgets };
 }
 
 function downloadBackup() {
-    if (!state.transactionsLoaded || !state.savingsGoalsLoaded) {
+    if (!state.transactionsLoaded || !state.savingsGoalsLoaded || !state.categoryBudgetsLoaded) {
         showBackupMessage(isTurkish()
             ? "Veriler yüklenmeden yedek oluşturulamaz. Bağlantını kontrol edip tekrar dene."
             : "A backup cannot be created until your data loads. Check your connection and try again.", true);
         return;
     }
     const backup = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
         transactions: state.currentTransactions.map((item) => ({
             description: item.description,
@@ -100,6 +137,11 @@ function downloadBackup() {
             name: goal.name,
             targetAmount: Number(goal.targetAmount),
             savedAmount: Number(goal.savedAmount)
+        })),
+        categoryBudgets: state.currentCategoryBudgets.map((budget) => ({
+            month: budget.month,
+            category: budget.category,
+            amount: Number(budget.amount)
         }))
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
@@ -154,9 +196,11 @@ async function readBackupFile() {
         dom.restorePanel.classList.remove("hidden");
         showBackupMessage(isTurkish()
             ? pendingBackup.transactions.length + " işlem ve " + pendingBackup.savingsGoals.length +
-                " hedef bulundu. Devam edersen mevcut verilerin bu yedekle değiştirilecek."
+                " hedef" + (pendingBackup.schemaVersion === 2 ? " ve " + pendingBackup.categoryBudgets.length +
+                    " kategori bütçesi" : "") + " bulundu. Devam edersen mevcut verilerin bu yedekle değiştirilecek."
             : pendingBackup.transactions.length + " transactions and " + pendingBackup.savingsGoals.length +
-                " goals found. Continuing will replace your current data with this backup.");
+                " goals" + (pendingBackup.schemaVersion === 2 ? " and " + pendingBackup.categoryBudgets.length +
+                    " category budgets" : "") + " found. Continuing will replace your current data with this backup.");
         if (!state.currentUser.isGuest) dom.restorePasswordInput.focus();
         else dom.confirmRestoreButton.focus();
     } catch (error) {
@@ -179,8 +223,8 @@ async function confirmRestore() {
     }
 
     const message = isTurkish()
-        ? "Devam edersen mevcut işlemlerin ve birikim hedeflerin yedek dosyasındaki verilerle değiştirilecek. Emin misin?"
-        : "Your current transactions and savings goals will be replaced by the backup. Continue?";
+        ? "Devam edersen mevcut işlemlerin, birikim hedeflerin ve v2 yedeğindeki kategori bütçelerin yedek dosyasındaki verilerle değiştirilecek. Emin misin?"
+        : "Your current transactions, savings goals, and (for v2 backups) category budgets will be replaced by the backup. Continue?";
     if (!window.confirm(message)) return;
 
     const backup = pendingBackup;
@@ -198,6 +242,12 @@ async function confirmRestore() {
                 ...goal,
                 id: Date.now() + index
             }));
+            if (backup.schemaVersion === 2) {
+                state.guestCategoryBudgets = backup.categoryBudgets.map((budget) => ({
+                    ...budget,
+                    userId: 0
+                }));
+            }
         } else {
             await restoreBackup(password, backup);
         }
@@ -206,6 +256,7 @@ async function confirmRestore() {
             loadTransactions(),
             loadSavingsGoals()
         ]);
+        window.dispatchEvent(new Event("budget:userchange"));
         resetRestorePanel();
         if (!transactionsLoaded || !goalsLoaded) {
             showBackupMessage(isTurkish()

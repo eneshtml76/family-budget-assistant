@@ -230,6 +230,29 @@ public sealed class ApiSecurityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CategoryBudgetsAreScopedToTokenAndIgnoreSpoofedOwner()
+    {
+        var owner = await RegisterAsync();
+        var otherUser = await RegisterAsync();
+        using var save = AuthenticatedRequest(
+            HttpMethod.Put, "/api/budgets/2026-11/groceries", owner.Token);
+        save.Content = JsonContent.Create(new { userId = otherUser.UserId, amount = 400 });
+        var saveResponse = await _client.SendAsync(save);
+        using var ownerRequest = AuthenticatedRequest(HttpMethod.Get, "/api/budgets", owner.Token);
+        using var otherRequest = AuthenticatedRequest(HttpMethod.Get, "/api/budgets", otherUser.Token);
+        var ownerBudgets = await _client.SendAsync(ownerRequest);
+        var otherBudgets = await _client.SendAsync(otherRequest);
+
+        Assert.Equal(HttpStatusCode.OK, saveResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ownerBudgets.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, otherBudgets.StatusCode);
+        var ownerItems = await ownerBudgets.Content.ReadFromJsonAsync<CategoryBudgetResponse[]>();
+        var otherItems = await otherBudgets.Content.ReadFromJsonAsync<CategoryBudgetResponse[]>();
+        Assert.Equal(400, Assert.Single(ownerItems!).Amount);
+        Assert.Empty(otherItems!);
+    }
+
+    [Fact]
     public async Task BackupRestoreRequiresAuthentication()
     {
         var response = await _client.PostAsJsonAsync("/api/backups/restore", ValidBackup(DefaultPassword));
@@ -257,6 +280,41 @@ public sealed class ApiSecurityTests : IAsyncLifetime
         Assert.Equal("Restored transaction", Assert.Single(restoredTransactions).Description);
         Assert.Equal("Restored goal", Assert.Single(restoredGoals).Name);
         Assert.Equal("Other user's transaction", Assert.Single(untouchedTransactions).Description);
+    }
+
+    [Fact]
+    public async Task V2BackupRestoresCategoryBudgetsAndV1BackupPreservesThem()
+    {
+        var owner = await RegisterAsync();
+        using var createBudget = AuthenticatedRequest(
+            HttpMethod.Put, "/api/budgets/2026-11/groceries", owner.Token);
+        createBudget.Content = JsonContent.Create(new { amount = 300 });
+        (await _client.SendAsync(createBudget)).EnsureSuccessStatusCode();
+
+        using var restoreV1 = AuthenticatedRequest(HttpMethod.Post, "/api/backups/restore", owner.Token);
+        restoreV1.Content = JsonContent.Create(ValidBackup(DefaultPassword));
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(restoreV1)).StatusCode);
+        var afterV1Restore = await GetCategoryBudgetsAsync(owner.Token);
+        Assert.Equal(300, Assert.Single(afterV1Restore).Amount);
+
+        using var restoreV2 = AuthenticatedRequest(HttpMethod.Post, "/api/backups/restore", owner.Token);
+        restoreV2.Content = JsonContent.Create(new
+        {
+            schemaVersion = 2,
+            password = DefaultPassword,
+            transactions = Array.Empty<object>(),
+            savingsGoals = Array.Empty<object>(),
+            categoryBudgets = new[]
+            {
+                new { month = "2026-12", category = "bills", amount = 250 }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(restoreV2)).StatusCode);
+        var afterV2Restore = await GetCategoryBudgetsAsync(owner.Token);
+        var restoredBudget = Assert.Single(afterV2Restore);
+        Assert.Equal("2026-12", restoredBudget.Month);
+        Assert.Equal("bills", restoredBudget.Category);
+        Assert.Equal(250, restoredBudget.Amount);
     }
 
     [Fact]
@@ -365,6 +423,14 @@ public sealed class ApiSecurityTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<SavingsGoalResponse[]>())!;
     }
 
+    private async Task<CategoryBudgetResponse[]> GetCategoryBudgetsAsync(string token)
+    {
+        using var request = AuthenticatedRequest(HttpMethod.Get, "/api/budgets", token);
+        var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<CategoryBudgetResponse[]>())!;
+    }
+
     private static object ValidBackup(string password) => new
     {
         schemaVersion = 1,
@@ -398,6 +464,7 @@ public sealed class ApiSecurityTests : IAsyncLifetime
     private sealed record AuthResponse(string Token, int UserId, string Username);
     private sealed record TransactionResponse(int Id, int UserId, string Description, decimal Amount, string Type);
     private sealed record SavingsGoalResponse(int Id, int UserId, string Name, decimal TargetAmount, decimal SavedAmount);
+    private sealed record CategoryBudgetResponse(int Id, int UserId, string Month, string Category, decimal Amount);
 }
 
 internal sealed class BudgetApiFactory : WebApplicationFactory<Program>

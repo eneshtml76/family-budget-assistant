@@ -1,4 +1,4 @@
-const CACHE_NAME = "family-budget-v1.3-shell-2";
+const CACHE_NAME = "family-budget-v2.0-shell-3";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -17,6 +17,7 @@ const APP_SHELL = [
     "./js/features/authentication.js",
     "./js/features/backup.js",
     "./js/features/chart.js",
+    "./js/features/category-budgets.js",
     "./js/features/family-guide.js",
     "./js/features/loan-simulator.js",
     "./js/features/savings-goals.js",

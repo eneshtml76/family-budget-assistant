@@ -25,6 +25,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite($"Data Source={databasePath}"));
 
 var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    jwtKey = builder.Configuration["Jwt:SigningKey"];
+}
 if (string.IsNullOrWhiteSpace(jwtKey) && builder.Environment.IsDevelopment())
 {
     jwtKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -36,7 +40,8 @@ if (string.IsNullOrWhiteSpace(jwtKey) && builder.Environment.IsDevelopment())
 
 if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {
-    throw new InvalidOperationException("Configure Jwt:Key with at least 32 bytes before starting the API.");
+    throw new InvalidOperationException(
+        "Configure Jwt__Key (or Jwt__SigningKey) with at least 32 bytes before starting the API.");
 }
 
 var issuer = builder.Configuration["Jwt:Issuer"] ?? "FamilyBudgetAssistant";
@@ -84,9 +89,17 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        var allowedOrigins = builder.Configuration
+            .GetSection("Cors:AllowedOrigins")
+            .Get<string[]>() ?? [];
+        if (allowedOrigins.Length == 0)
+        {
+            throw new InvalidOperationException("Configure at least one Cors:AllowedOrigins entry.");
+        }
+
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyMethod()
+            .AllowAnyHeader();
     });
 });
 
@@ -136,6 +149,21 @@ using (var scope = app.Services.CreateScope())
             "SavedAmount" TEXT NOT NULL
         )
         """);
+    db.Database.ExecuteSqlRaw(
+        """
+        CREATE TABLE IF NOT EXISTS "CategoryBudgets" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_CategoryBudgets" PRIMARY KEY AUTOINCREMENT,
+            "UserId" INTEGER NOT NULL,
+            "Month" TEXT NOT NULL,
+            "Category" TEXT NOT NULL,
+            "Amount" TEXT NOT NULL
+        )
+        """);
+    db.Database.ExecuteSqlRaw(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_CategoryBudgets_UserId_Month_Category"
+        ON "CategoryBudgets" ("UserId", "Month", "Category")
+        """);
 }
 
 // Configure the HTTP request pipeline.
@@ -155,6 +183,13 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/api/health/live", () => Results.Ok(new { status = "ok" }))
+    .AllowAnonymous();
+app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken cancellationToken) =>
+    await db.Database.CanConnectAsync(cancellationToken)
+        ? Results.Ok(new { status = "ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
 
 app.Run();
 

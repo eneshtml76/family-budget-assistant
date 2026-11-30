@@ -1,4 +1,5 @@
 import { initializeAuthentication } from "./features/authentication.js";
+import { initializeCategoryBudgets } from "./features/category-budgets.js";
 import { initializeBackupTools } from "./features/backup.js";
 import { initializeFamilyGuide } from "./features/family-guide.js";
 import { initializeLoanSimulator } from "./features/loan-simulator.js";
@@ -12,6 +13,7 @@ import { initializeTheme } from "./ui/theme.js";
 initializeTheme();
 initializeTransactions();
 initializeSavingsGoals();
+initializeCategoryBudgets();
 initializeLoanSimulator();
 initializeFamilyGuide();
 initializeLanguage();

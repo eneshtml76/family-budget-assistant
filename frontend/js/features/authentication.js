@@ -5,6 +5,7 @@ import { loadSavingsGoals } from "./savings-goals.js";
 import { loadTransactions, resetTransactionForm } from "./transactions.js";
 
 function checkSession() {
+    window.dispatchEvent(new Event("budget:userchange"));
     if (state.currentUser) {
         dom.authSection.classList.add("hidden");
         dom.dashboardSection.classList.remove("hidden");
@@ -49,8 +50,10 @@ export function initializeAuthentication() {
         state.currentUser = null;
         state.currentTransactions = [];
         state.currentSavingsGoals = [];
+        state.currentCategoryBudgets = [];
         state.transactionsLoaded = false;
         state.savingsGoalsLoaded = false;
+        state.categoryBudgetsLoaded = false;
         checkSession();
         showAuthMessage(
             state.currentLang === "tr"
@@ -88,6 +91,7 @@ export function initializeAuthentication() {
             state.currentUser = { userId: 0, username: "Misafir", isGuest: true };
             state.guestTransactions = [];
             state.guestSavingsGoals = [];
+            state.guestCategoryBudgets = [];
             checkSession();
         });
     }
@@ -164,8 +168,11 @@ export function initializeAuthentication() {
             state.guestSavingsGoals = [];
             state.currentTransactions = [];
             state.currentSavingsGoals = [];
+            state.currentCategoryBudgets = [];
+            state.guestCategoryBudgets = [];
             state.transactionsLoaded = false;
             state.savingsGoalsLoaded = false;
+            state.categoryBudgetsLoaded = false;
             dom.backupFileInput.value = "";
             dom.restorePasswordInput.value = "";
             dom.restorePanel.classList.add("hidden");

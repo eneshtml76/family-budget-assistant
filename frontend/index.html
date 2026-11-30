@@ -277,6 +277,32 @@
                 <div id="monthlyCategoryReport" class="report-table-container" aria-live="polite"></div>
             </section>
 
+            <section class="category-budgets" aria-labelledby="categoryBudgetTitle">
+                <h3 id="categoryBudgetTitle">🎯 Aylık kategori bütçeleri</h3>
+                <p id="categoryBudgetNote" class="category-budget-note">Seçili ay için gider limiti belirle. Tutarları TL gir; para birimi seçimi yalnızca görüntüyü değiştirir.</p>
+                <form id="categoryBudgetForm" class="category-budget-form">
+                    <select id="categoryBudgetCategory" aria-label="Bütçe kategorisi"></select>
+                    <input id="categoryBudgetAmount" type="number" min="0.01" max="1000000000000" step="any" placeholder="Aylık limit (TL)" required>
+                    <button id="categoryBudgetSaveButton" class="small-action-btn" type="submit">Limiti kaydet</button>
+                </form>
+                <p id="categoryBudgetMessage" class="category-budget-message" role="status" aria-live="polite"></p>
+                <div id="categoryBudgetList" class="category-budget-list" aria-live="polite"></div>
+            </section>
+
+            <div class="simulator-box">
+                <h3 id="simTitle">🏦 Kredi & Taksit Simülatörü</h3>
+                <div class="form-group">
+                    <input type="number" id="loanAmount" placeholder="Kredi Tutarı (Örn: 1000000 TL)" min="1">
+                    <div class="row">
+                        <input type="number" id="loanMonths" placeholder="Vade (Ay - Örn: 24)" min="1" max="360">
+                        <input type="number" id="interestRate" placeholder="Aylık Faiz (%)" min="0" step="0.01" value="3.5">
+                    </div>
+                    <button id="calcLoanBtn" class="secondary-btn" type="button">Krediyi Hesapla</button>
+                </div>
+
+                <div id="simResult" class="sim-result hidden"></div>
+            </div>
+
             <section class="data-tools" aria-labelledby="dataToolsTitle">
                 <h3 id="dataToolsTitle">🔐 Veri yedekleme</h3>
                 <p id="dataToolsNote">İşlem ve birikim hedeflerini yedekle veya geri yükle. Yedek finansal verilerini içerir; güvenli sakla.</p>
@@ -295,20 +321,6 @@
                 </div>
                 <p id="backupMessage" class="backup-message" role="status" aria-live="polite"></p>
             </section>
-
-            <div class="simulator-box">
-                <h3 id="simTitle">🏦 Kredi & Taksit Simülatörü</h3>
-                <div class="form-group">
-                    <input type="number" id="loanAmount" placeholder="Kredi Tutarı (Örn: 1000000 TL)" min="1">
-                    <div class="row">
-                        <input type="number" id="loanMonths" placeholder="Vade (Ay - Örn: 24)" min="1" max="360">
-                        <input type="number" id="interestRate" placeholder="Aylık Faiz (%)" min="0" step="0.01" value="3.5">
-                    </div>
-                    <button id="calcLoanBtn" class="secondary-btn" type="button">Krediyi Hesapla</button>
-                </div>
-
-                <div id="simResult" class="sim-result hidden"></div>
-            </div>
         </aside>
 
     </div>
@@ -320,7 +332,7 @@
         </button>
         <button id="versionButton" class="version-button" type="button" aria-haspopup="dialog">
             <span class="version-dot" aria-hidden="true"></span>
-            <span id="versionButtonText">Sürüm 1.3</span>
+            <span id="versionButtonText">Sürüm 2.0</span>
         </button>
     </nav>
 
@@ -339,6 +351,23 @@
                 <div class="release-heading">
                     <div>
                         <span class="release-status" id="releaseStatus">GÜNCEL</span>
+                        <h3 id="releaseTitleV20">v2.0 · Akıllı aylık bütçeler</h3>
+                    </div>
+                    <time id="releaseDateV20" datetime="2026-11-30">30 Kasım 2026</time>
+                </div>
+                <p id="releaseSummaryV20">Kategori limitleri belirle, harcamalarını takip et ve bütçeyi aştığında erken fark et.</p>
+                <ul class="release-changes">
+                    <li id="releaseItemV20a">Ay ve kategori bazında kişisel harcama limitleri</li>
+                    <li id="releaseItemV20b">Harcanan, kalan ve limit aşımı için görsel ilerleme</li>
+                    <li id="releaseItemV20c">Hesaplar arasında saklanan bütçeler; misafir oturumunda geçici kullanım</li>
+                    <li id="releaseItemV20d">Bütçeleri de içeren JSON yedekleme ve güvenli geri yükleme</li>
+                </ul>
+            </article>
+
+            <article class="release-card previous-release">
+                <div class="release-heading">
+                    <div>
+                        <span class="release-status previous-status" id="releaseStatusV13">ÖNCEKİ SÜRÜM</span>
                         <h3 id="releaseTitleV13">v1.3 · Raporlar ve yedekleme</h3>
                     </div>
                     <time id="releaseDateV13" datetime="2026-11-28">28 Kasım 2026</time>
@@ -400,7 +429,7 @@
                 <ul>
                     <li><strong>v1.2</strong><span id="roadmapV12">Yayınlandı: Günlük kullanım ve erişilebilirlik</span></li>
                     <li><strong>v1.3</strong><span id="roadmapV13">Yayınlandı: Raporlar, yedekleme ve döviz görünümü</span></li>
-                    <li><strong>v2.0</strong><span id="roadmapV20">Uzun vadeli hedef: kapsamlı, güvenilir ana sürüm</span></li>
+                    <li><strong>v2.0</strong><span id="roadmapV20">Yayınlandı: Aylık kategori bütçeleri ve gelişmiş yedekleme</span></li>
                 </ul>
                 <p id="roadmapDisclaimer">Planlanan özellikler kullanıcı geri bildirimine göre değişebilir. v2.0 son büyük sürüm hedefidir; gerekli bakım ve güvenlik güncellemeleri sonrasında da devam edebilir.</p>
             </section>

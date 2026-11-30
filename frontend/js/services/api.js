@@ -126,6 +126,38 @@ export async function removeSavingsGoal(id) {
     if (!response.ok) throw new Error("Failed to delete savings goal");
 }
 
+export async function fetchCategoryBudgets() {
+    const response = await authenticatedFetch("/budgets");
+    if (!response.ok) throw new Error("Failed to fetch category budgets");
+    const budgets = await response.json();
+    if (!Array.isArray(budgets)) throw new Error("The category-budget response was invalid.");
+    return budgets;
+}
+
+export async function saveCategoryBudget(month, category, amount) {
+    const response = await authenticatedFetch(
+        `/budgets/${encodeURIComponent(month)}/${encodeURIComponent(category)}`,
+        {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ amount })
+        }
+    );
+    if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || "Failed to save category budget");
+    }
+    return response.json();
+}
+
+export async function removeCategoryBudget(month, category) {
+    const response = await authenticatedFetch(
+        `/budgets/${encodeURIComponent(month)}/${encodeURIComponent(category)}`,
+        { method: "DELETE" }
+    );
+    if (!response.ok) throw new Error("Failed to delete category budget");
+}
+
 export async function restoreBackup(password, backup) {
     const response = await authenticatedFetch("/backups/restore", {
         method: "POST",

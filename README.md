@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/eneshtml76/family-budget-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/eneshtml76/family-budget-assistant/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.3-blue.svg)](https://github.com/eneshtml76/family-budget-assistant/tree/v1.3)
+[![Release](https://img.shields.io/badge/release-v2.0-blue.svg)](https://github.com/eneshtml76/family-budget-assistant/tree/main)
 [![Frontend](https://img.shields.io/badge/frontend-GitHub%20Pages-222222.svg)](https://eneshtml76.github.io/family-budget-assistant/)
 
 
@@ -14,7 +14,7 @@ A responsive, bilingual family budgeting application for tracking income, expens
 
 **Live application:** [eneshtml76.github.io/family-budget-assistant](https://eneshtml76.github.io/family-budget-assistant/)
 
-> **Current release: v1.3.** Install the app from a supported browser; a separate App Store or Google Play download is not currently provided. Offline support caches the application shell only. Account, transaction, and savings-goal features require an internet connection.
+> **Current release: v2.0.** Install the app from a supported browser; a separate App Store or Google Play download is not currently provided. Offline support caches the application shell only. Account and synchronized financial-data features require an internet connection.
 
 ## Screenshots
 
@@ -33,7 +33,8 @@ The dashboard screenshot uses illustrative guest-mode data; no real user data is
 - **Spending categories:** Organize income and expenses with category totals.
 - **Monthly category reports:** Compare category spending in the selected month with the previous month.
 - **Savings goals:** Set a target, add contributions, and track progress and remaining amounts.
-- **JSON backup and restore:** Download transaction and savings-goal backups, then restore them to guest mode or a registered account. Restoring replaces the current data; account restores require the account password. Backup files contain financial data and should be stored securely.
+- **Monthly category budgets:** Set monthly spending limits for expense categories, track progress, and see when you are approaching or over a limit.
+- **JSON backup and restore:** Download transactions, savings goals, and category-budget backups, then restore them to guest mode or a registered account. Restoring replaces the current data; account restores require the account password. Older v1 backups remain supported and preserve existing category budgets. Backup files contain financial data and should be stored securely.
 - **50/30/20 budget guide:** Compare recorded spending with suggested needs, wants, and savings allocations.
 - **Loan simulator:** Estimate monthly payments, total repayment, and interest.
 - **Optional currency display:** Keep TRY as the default or view amounts in USD/EUR using dated reference exchange rates. Saved amounts remain in TRY; online rates are required for conversion.
@@ -54,11 +55,17 @@ The install action may not be offered by every browser. Use the instructions abo
 
 ## Back up and restore data
 
-Open the dashboard and select **Download backup** to save transactions and savings goals as a JSON file. To restore, select **Restore backup**, choose a JSON backup, review the replacement warning, then confirm. Registered accounts must provide their account password; restoration replaces the account's existing transactions and savings goals in one database transaction. Guest-mode data can also be restored, but remains temporary and is lost when the guest session ends.
+Open the dashboard and select **Download backup** to save transactions, savings goals, and category budgets as a JSON file. To restore, select **Restore backup**, choose a JSON backup, review the replacement warning, then confirm. Registered accounts must provide their account password; restoration replaces the account's existing data in one database transaction. Older v1 backups are supported and do not alter category budgets. Guest-mode data can also be restored, but remains temporary and is lost when the guest session ends.
 
 Backup files contain financial data and are not encrypted. Store them somewhere private and secure.
 
 ## Releases and roadmap
+
+### v2.0 — Monthly category budgets
+
+- Added user-scoped monthly expense limits with progress indicators and approaching/over-limit states.
+- Included category budgets in new backups while preserving compatibility with existing v1 backups.
+- Added JWT key aliases and live/ready health endpoints for deployment configuration and monitoring.
 
 ### v1.3 — Reports and data backup
 
@@ -90,10 +97,9 @@ Roadmap items are targets, not release commitments; scope may change based on te
 
 | Version | Planned focus |
 | --- | --- |
-| **v1.4** | Secure account and financial-data APIs with JWT authentication, stronger password hashing, authorization tests, and CI |
-| **v2.0** | Target final major release: a thoroughly tested, dependable experience for everyday use |
+| **v2.1** | Further improvements based on testing and user feedback |
 
-v2.0 is the planned final **major** version, not a promise that development will stop. Bug fixes, compatibility work, and security updates may continue afterward.
+The roadmap may change based on testing and feedback. Maintenance, compatibility, and security updates will continue as needed.
 
 ## Technology
 
@@ -142,7 +148,12 @@ All account-specific endpoints require `Authorization: Bearer <token>`. The API 
 | `POST` | `/api/savingsgoals` | Bearer token | Create a savings goal for the caller |
 | `POST` | `/api/savingsgoals/{id}/contributions` | Bearer token | Add a contribution to an owned goal |
 | `DELETE` | `/api/savingsgoals/{id}` | Bearer token | Delete an owned savings goal |
+| `GET` | `/api/budgets` | Bearer token | List the caller's monthly category budgets |
+| `PUT` | `/api/budgets/{yyyy-MM}/{category}` | Bearer token | Save or update an expense-category limit |
+| `DELETE` | `/api/budgets/{yyyy-MM}/{category}` | Bearer token | Delete an owned category budget |
 | `POST` | `/api/backups/restore` | Bearer token | Restore a backup to the caller's account |
+| `GET` | `/api/health/live` | No | Check whether the API process is running |
+| `GET` | `/api/health/ready` | No | Check whether the API can reach its database |
 
 Swagger UI is available at `/swagger`, with the OpenAPI JSON at `/swagger/v1/swagger.json`. Login and registration requests are limited to five per minute per client IP.
 
@@ -153,17 +164,20 @@ flowchart LR
     Auth["AuthController<br/>Password hashing / token issue"]
     Transactions["TransactionsController<br/>Claim-scoped access"]
     Goals["SavingsGoalsController<br/>Claim-scoped access"]
+    Budgets["BudgetsController<br/>Claim-scoped access"]
     Backups["BackupsController<br/>Authenticated restore"]
-    DB[("SQLite<br/>Users, transactions, savings goals")]
+    DB[("SQLite<br/>Users, transactions, savings goals, category budgets")]
 
     Browser -->|"JSON + Bearer token"| API
     API --> Auth
     API --> Transactions
     API --> Goals
+    API --> Budgets
     API --> Backups
     Auth --> DB
     Transactions --> DB
     Goals --> DB
+    Budgets --> DB
     Backups --> DB
 ```
 
@@ -177,6 +191,15 @@ dotnet run
 ```
 
 Development runs generate an ephemeral JWT signing key, so tokens are invalidated when the API restarts. Production must configure `Jwt__Key` to a persistent random secret of at least 32 bytes before starting the API.
+
+### Deploy the API on Railway
+
+The Dockerfile and `railway.json` configure the API container and its `/api/health/ready` check. In the Railway API service:
+
+1. Add the secret variable `Jwt__Key` with a persistent random value of at least 32 bytes. `Jwt__SigningKey` is also accepted. Never commit this secret.
+2. Set `Cors__AllowedOrigins__0` to the exact HTTPS origin hosting the frontend, such as `https://eneshtml76.github.io`.
+3. Attach a persistent volume mounted at `/data`; the container stores SQLite at `/data/budget.db`.
+4. Redeploy and confirm the `/api/health/ready` health check succeeds.
 
 The frontend's local API configuration expects the API at `http://localhost:5098`. If your local API uses another port, update `frontend/js/services/api.js` or configure the local launch URL accordingly. The API creates its SQLite database automatically. Set `BUDGET_DB_PATH` to choose a different database file.
 

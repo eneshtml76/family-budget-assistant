@@ -209,10 +209,49 @@ body.dark-theme {
 }
 
 .dark-theme .report-table-container,
-.dark-theme .data-tools {
+.dark-theme .data-tools,
+.dark-theme .category-budgets {
     color: #d9e5dc;
     background: #202c24;
     border-color: #334238;
+}
+
+.dark-theme .category-budgets h3,
+.dark-theme .category-budget-heading {
+    color: #e3eee6;
+}
+
+.dark-theme .category-budget-note,
+.dark-theme .category-budget-message,
+.dark-theme .category-budget-list,
+.dark-theme .category-budget-figures {
+    color: #9bab9f;
+}
+
+.dark-theme .category-budget-card {
+    color: #d9e5dc;
+    background: #26332a;
+    border-color: #39483e;
+}
+
+.dark-theme .category-budget-form select,
+.dark-theme .category-budget-form input {
+    color: #e4ede7;
+    background: #202c24;
+    border-color: #39483e;
+}
+
+.dark-theme .category-budget-meter {
+    background: #35433a;
+}
+
+.dark-theme .category-budget-card.is-near .category-budget-status {
+    color: #f3cb7c;
+}
+
+.dark-theme .category-budget-card.is-over .category-budget-status,
+.dark-theme .category-budget-message.is-error {
+    color: #ffaaaa;
 }
 
 .dark-theme .report-table th,

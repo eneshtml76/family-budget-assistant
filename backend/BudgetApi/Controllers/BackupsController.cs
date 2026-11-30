@@ -19,6 +19,11 @@ public class BackupsController : ControllerBase
         "groceries", "bills", "housing", "transport", "dining", "health",
         "education", "clothing", "entertainment", "salary", "extra_income", "other"
     };
+    private static readonly HashSet<string> ExpenseCategories = new(StringComparer.Ordinal)
+    {
+        "groceries", "bills", "housing", "transport", "dining", "health",
+        "education", "clothing", "entertainment", "other"
+    };
 
     private readonly AppDbContext _context;
     private readonly PasswordHasher _passwordHasher;
@@ -35,11 +40,13 @@ public class BackupsController : ControllerBase
         if (!TryGetUserId(out var userId))
             return Unauthorized();
 
-        if (request.SchemaVersion != 1 ||
+        if ((request.SchemaVersion != 1 && request.SchemaVersion != 2) ||
             request.Transactions is null ||
             request.SavingsGoals is null ||
             request.Transactions.Count > 20000 ||
-            request.SavingsGoals.Count > 1000)
+            request.SavingsGoals.Count > 1000 ||
+            (request.SchemaVersion == 2 &&
+                (request.CategoryBudgets is null || request.CategoryBudgets.Count > 12000)))
         {
             return BadRequest("The backup file is invalid or exceeds the supported size.");
         }
@@ -71,9 +78,10 @@ public class BackupsController : ControllerBase
                 string.IsNullOrWhiteSpace(goal.Name) ||
                 goal.Name.Length > 60 ||
                 goal.TargetAmount <= 0 ||
-                goal.SavedAmount < 0))
+                goal.SavedAmount < 0) ||
+            request.SchemaVersion == 2 && !AreValidCategoryBudgets(request.CategoryBudgets))
         {
-            return BadRequest("The backup contains invalid transactions or savings goals.");
+            return BadRequest("The backup contains invalid transactions, savings goals, or category budgets.");
         }
 
         await using var databaseTransaction = await _context.Database.BeginTransactionAsync();
@@ -83,9 +91,13 @@ public class BackupsController : ControllerBase
         var existingGoals = await _context.SavingsGoals
             .Where(goal => goal.UserId == userId)
             .ToListAsync();
+        var existingBudgets = request.SchemaVersion == 2
+            ? await _context.CategoryBudgets.Where(budget => budget.UserId == userId).ToListAsync()
+            : [];
 
         _context.Transactions.RemoveRange(existingTransactions);
         _context.SavingsGoals.RemoveRange(existingGoals);
+        _context.CategoryBudgets.RemoveRange(existingBudgets);
         _context.Transactions.AddRange(request.Transactions.Select(item => new Transaction
         {
             UserId = userId,
@@ -104,14 +116,44 @@ public class BackupsController : ControllerBase
             TargetAmount = goal.TargetAmount,
             SavedAmount = goal.SavedAmount
         }));
+        if (request.SchemaVersion == 2)
+        {
+            _context.CategoryBudgets.AddRange(request.CategoryBudgets!.Select(budget => new CategoryBudget
+            {
+                UserId = userId,
+                Month = budget.Month,
+                Category = budget.Category,
+                Amount = budget.Amount
+            }));
+        }
 
         await _context.SaveChangesAsync();
         await databaseTransaction.CommitAsync();
         return Ok(new
         {
             transactionCount = request.Transactions.Count,
-            savingsGoalCount = request.SavingsGoals.Count
+            savingsGoalCount = request.SavingsGoals.Count,
+            categoryBudgetCount = request.SchemaVersion == 2 ? request.CategoryBudgets!.Count : 0
         });
+    }
+
+    private static bool AreValidCategoryBudgets(List<BackupCategoryBudget>? budgets)
+    {
+        if (budgets is null || budgets.Any(budget =>
+                budget is null ||
+                !DateTime.TryParseExact(
+                    budget.Month, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out _) ||
+                string.IsNullOrWhiteSpace(budget.Category) ||
+                !ExpenseCategories.Contains(budget.Category) ||
+                budget.Amount <= 0 || budget.Amount > 1_000_000_000_000m))
+        {
+            return false;
+        }
+
+        return budgets
+            .GroupBy(budget => (budget.Month, budget.Category))
+            .All(group => group.Count() == 1);
     }
 
     public sealed class BackupRestoreRequest
@@ -120,6 +162,7 @@ public class BackupsController : ControllerBase
         public string Password { get; set; } = string.Empty;
         public List<BackupTransaction>? Transactions { get; set; }
         public List<BackupSavingsGoal>? SavingsGoals { get; set; }
+        public List<BackupCategoryBudget>? CategoryBudgets { get; set; }
     }
 
     public sealed class BackupTransaction
@@ -136,6 +179,13 @@ public class BackupsController : ControllerBase
         public string Name { get; set; } = string.Empty;
         public decimal TargetAmount { get; set; }
         public decimal SavedAmount { get; set; }
+    }
+
+    public sealed class BackupCategoryBudget
+    {
+        public string Month { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
     }
 
     private bool TryGetUserId(out int userId)
